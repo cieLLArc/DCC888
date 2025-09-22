@@ -13,7 +13,7 @@ As an example, the program below sums up the numbers a, b and c:
     x = add x c
 """
 
-from lang import Env, Inst
+from lang import *
 
 
 def line2env(line: str) -> Env:
@@ -65,7 +65,53 @@ def file2cfg_and_env(lines: list[str]) -> tuple[Env, list[Inst]]:
         >>> interp(prog[0], env).get("x")
         9
     """
-    # TODO: Imlement this method.
+    # TODO: Implement this method.
     env = line2env(lines[0])
     insts = []
+    bt_targets = []
+
+    for line in lines[1:]:
+        substrings = line.split()
+        if substrings[0] != "bt":
+            rd = substrings[0]
+            op = substrings[2]
+            rs = substrings[3]
+            rt = substrings[4]
+            match op:
+                case "add":
+                    insts.append(Add(rd, rs, rt))
+                case "mul":
+                    insts.append(Mul(rd, rs, rt))
+                case "lth":
+                    insts.append(Lth(rd, rs, rt))
+                case "geq":
+                    insts.append(Geq(rd, rs, rt))
+                case _:
+                    raise LookupError(f"Unknown instruction: {op}")
+            bt_targets.append(None)
+        else:
+            cond = substrings[1]
+            target = int(substrings[2])
+            insts.append(Bt(cond, None, None))
+            bt_targets.append(target)
+
+        # 第二步：建立指令连接
+    for i, inst in enumerate(insts):
+        if isinstance(inst, Bt):
+            true_dst_idx = bt_targets[i]
+            true_dst = insts[true_dst_idx] if true_dst_idx is not None else None
+            
+            false_dst = insts[i + 1] if (i + 1 < len(insts)) else None
+
+            inst.nexts = [true_dst, false_dst]
+
+            if true_dst is not None:
+                true_dst.preds.append(inst)
+            if false_dst is not None:
+                false_dst.preds.append(inst)
+        else:
+            # 非跳转指令默认下一条指令
+            if i + 1 < len(insts):
+                inst.add_next(insts[i + 1])
+
     return (env, insts)
